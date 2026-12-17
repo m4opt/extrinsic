@@ -20,9 +20,9 @@ costs a handful of small interpolations.
 .. code-block:: python
 
     import numpy as np
-    from astropy.modeling import Fittable1DModel
     from extrinsic import (
-        Achromatic, Extrinsic, Grid, Integral, Log, Variable, trapezoid_weights)
+        Achromatic, Extrinsic, ExtrinsicModel, Grid, Integral, Log, Variable,
+        trapezoid_weights)
 
     AIRMASS = Variable(
         "airmass",
@@ -32,7 +32,7 @@ costs a handful of small interpolations.
     DISTANCE = Variable("distance", resolve=lambda context: context["distance"])
 
 
-    class Atmosphere(Fittable1DModel):
+    class Atmosphere(ExtrinsicModel):
         airmass = Extrinsic(AIRMASS)
 
         @staticmethod

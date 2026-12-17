@@ -1,6 +1,13 @@
 import numpy as np
 import pytest
-from astropy.modeling.models import Const1D, Gaussian1D, Gaussian2D, Shift
+from astropy.modeling.models import (
+    Const1D,
+    Gaussian1D,
+    Gaussian2D,
+    Multiply,
+    Scale,
+    Shift,
+)
 
 from .. import Term, factorize
 from .._expression import ExpressionFactor, SubtreeFactor, _evaluate_tree, product
@@ -152,3 +159,33 @@ def test_instances_with_the_same_name_stay_distinct():
         term.number * product(term.kernel, x, values),
         _evaluate_tree(model, x, values),
     )
+
+
+@pytest.mark.parametrize("scale", [Scale, Multiply])
+def test_constant_scale_is_multiplication(scale):
+    """Synphot scales a spectrum by a number with `| Scale(number)`."""
+    (term,) = factorize((Blackbody() * InverseSquare() * Atmosphere()) | scale(3))
+    assert term.number == 3
+    assert names(term.scalars) == [("InverseSquare", 1)]
+    assert names(term.kernel) == [("Atmosphere", 1), ("Blackbody", 1)]
+
+
+def test_other_compositions_are_kept_whole():
+    (term,) = factorize(Blackbody() | Scale([1, 2]))
+    assert isinstance(term.kernel[0][0], SubtreeFactor)
+    (term,) = factorize(Atmosphere() | Shift(1))
+    assert isinstance(term.kernel[0][0], SubtreeFactor)
+
+
+class ConstFlux(Const1D):
+    """A subclass of Const1D that is not constant, like synphot's ConstFlux1D."""
+
+    def evaluate(self, x, amplitude):
+        return amplitude / x**2
+
+
+def test_only_plain_constants_become_numbers():
+    (term,) = factorize(ConstFlux(2) * Atmosphere())
+    assert names(term.kernel) == [("Atmosphere", 1), ("ConstFlux", 1)]
+    (term,) = factorize(Const1D([1, 2]) * Atmosphere())
+    assert len(term.kernel) == 2

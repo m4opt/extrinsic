@@ -8,10 +8,12 @@ that each depend on as few variables as possible, and tabulates each term's
 integral over a grid of only its own variables.
 """
 
+from ._context import active_context, using
 from ._expression import Factor, Term, evaluate, factorize, variables
 from ._grid import Asinh, Grid, Linear, Log
 from ._integral import Integral, trapezoid_weights
-from ._parameter import Achromatic, Extrinsic, deferred_variables
+from ._model import Achromatic, ExtrinsicModel
+from ._parameter import Extrinsic, deferred_variables
 from ._table import Table
 from ._variable import Variable
 
@@ -24,6 +26,7 @@ __all__ = (
     "Achromatic",
     "Asinh",
     "Extrinsic",
+    "ExtrinsicModel",
     "Factor",
     "Grid",
     "Integral",
@@ -32,9 +35,11 @@ __all__ = (
     "Table",
     "Term",
     "Variable",
+    "active_context",
     "deferred_variables",
     "evaluate",
     "factorize",
     "trapezoid_weights",
+    "using",
     "variables",
 )

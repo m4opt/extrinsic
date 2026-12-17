@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from astropy.modeling import Fittable1DModel
-from astropy.modeling.models import Const1D
+from astropy.modeling.models import Const1D, Scale
 
 from .. import Extrinsic, Grid, Integral, Table, Variable, evaluate, trapezoid_weights
 from .models import (
@@ -20,6 +20,7 @@ from .models import (
     sky,
     source,
 )
+from .test_factorize import ConstFlux
 
 MODELS = {
     "source": source,
@@ -27,6 +28,8 @@ MODELS = {
     "sky with moonlight": lambda: sky() + Moonlight(),
     "quotient": lambda: Blackbody() / (Const1D(1) + Atmosphere()) * Dust(),
     "redshifted": lambda: (Redshift() | Blackbody(temperature=9000)) * Atmosphere(),
+    "scaled": lambda: (sky() + Moonlight()) | Scale(2.5),
+    "flux": lambda: ConstFlux(3) * Dust(),
 }
 
 

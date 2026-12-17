@@ -9,10 +9,12 @@ from typing import Any
 import numpy as np
 import sympy
 from astropy.modeling import Model
-from astropy.modeling.functional_models import Const1D
+from astropy.modeling.functional_models import Const1D, Multiply, Scale
 from numpy.typing import ArrayLike, NDArray
 
-from ._parameter import Extrinsic, deferred_variables
+from ._context import resolve
+from ._model import evaluate_leaf
+from ._parameter import deferred_variables
 from ._variable import Variable
 
 __all__ = ("Factor", "Term", "evaluate", "factorize", "variables")
@@ -65,48 +67,10 @@ def variables(model: Model) -> tuple[Variable, ...]:
     )
 
 
-def _evaluate_leaf(model: Model, x: ArrayLike, values: Values) -> NDArray[Any]:
-    params: list[Any] = []
-    deferred: list[int] = []
-    for name in model.param_names:
-        param = getattr(model, name)
-        if isinstance(param, Extrinsic) and param.deferred:
-            deferred.append(len(params))
-            params.append(values[param.variable])
-        else:
-            params.append(np.asarray(param.value, dtype=float))
-    if getattr(model, "vectorized", True) or not deferred:
-        return np.asarray(model.evaluate(x, *params))
-    return _evaluate_pointwise(model, np.asarray(x), params, deferred)
-
-
-def _evaluate_pointwise(
-    model: Model, x: NDArray[Any], params: list[Any], deferred: list[int]
-) -> NDArray[Any]:
-    """Evaluate a model that accepts only one value of each parameter at once."""
-    shape = np.broadcast_shapes(*(np.shape(params[i]) for i in deferred))
-    # Trailing axes of the parameters line up with the wavelength and have
-    # length 1; loop over the rest.
-    lead = shape[: len(shape) - x.ndim] if x.ndim else shape
-    broadcast = {i: np.broadcast_to(params[i], shape) for i in deferred}
-    out: NDArray[Any] | None = None
-    for index in np.ndindex(lead):
-        args = [
-            np.reshape(broadcast[i][index], ()) if i in broadcast else param
-            for i, param in enumerate(params)
-        ]
-        y = np.asarray(model.evaluate(x, *args))
-        if out is None:
-            out = np.empty(lead + y.shape, dtype=y.dtype)
-        out[index] = y
-    assert out is not None
-    return out
-
-
 def _evaluate_tree(model: Model, x: ArrayLike, values: Values) -> NDArray[Any]:
     op = getattr(model, "op", None)
     if op is None:
-        return _evaluate_leaf(model, x, values)
+        return evaluate_leaf(model, x, values)
     if op in _ARITHMETIC:
         return _ARITHMETIC[op](
             _evaluate_tree(model.left, x, values),
@@ -185,7 +149,7 @@ class ModelFactor(Factor):
         return obj
 
     def evaluate(self, x, values):
-        return _evaluate_leaf(self.model, x, values)
+        return evaluate_leaf(self.model, x, values)
 
 
 class SubtreeFactor(Factor):
@@ -231,18 +195,35 @@ def _to_sympy(model: Model, cache: dict[int, sympy.Expr]) -> sympy.Expr:
         expr = _ARITHMETIC[op](
             _to_sympy(model.left, cache), _to_sympy(model.right, cache)
         )
+    elif op == "|" and _is_constant_scale(model.right):
+        # Composing with a constant scale multiplies, as synphot does to scale
+        # a spectrum by a number.
+        expr = _to_sympy(model.left, cache) * _number(model.right.factor.value)
     else:
         expr = SubtreeFactor(model)
     cache[id(model)] = expr
     return expr
 
 
+def _number(value: Any) -> sympy.Expr:
+    value = float(value)
+    return sympy.Integer(int(value)) if value.is_integer() else sympy.Float(value)
+
+
+def _is_constant_scale(model: Model) -> bool:
+    return (
+        type(model) in (Scale, Multiply)
+        and np.ndim(model.factor.value) == 0
+        and not deferred_variables(model)
+    )
+
+
 def _leaf_to_sympy(model: Model) -> sympy.Expr:
     # A constant is a number, so that terms differing only by constants
-    # combine.
-    if isinstance(model, Const1D) and not deferred_variables(model):
-        value = float(model.amplitude.value)
-        return sympy.Integer(int(value)) if value.is_integer() else sympy.Float(value)
+    # combine. Subclasses of Const1D, such as synphot's ConstFlux1D, may not
+    # be constant.
+    if type(model) is Const1D and np.ndim(model.amplitude.value) == 0:
+        return _number(model.amplitude.value)
     return ModelFactor(model)
 
 
@@ -352,26 +333,6 @@ def factorize(model: Model) -> tuple[Term, ...]:
     return tuple(terms)
 
 
-def resolve(
-    variables: Iterable[Variable],
-    context: Any = None,
-    values: Mapping[Variable, ArrayLike] | None = None,
-) -> dict[Variable, NDArray[np.float64]]:
-    """Gather the values of variables, from explicit values or a context."""
-    values = values or {}
-    resolved = {}
-    for variable in variables:
-        if variable in values:
-            resolved[variable] = np.asarray(values[variable], dtype=float)
-        elif context is not None:
-            resolved[variable] = variable(context)
-        else:
-            raise ValueError(
-                f"no value for variable {variable.name!r}: pass a context or its values"
-            )
-    return resolved
-
-
 def evaluate(
     model: Model,
     x: ArrayLike,
@@ -392,7 +353,8 @@ def evaluate(
     x
         Wavelengths, as a scalar or one-dimensional array.
     context
-        Observing context from which to compute the variables.
+        Observing context from which to compute the variables. Defaults to
+        the context of the enclosing :func:`~extrinsic.using` block.
     values
         Values of variables, which take precedence over the context.
 
