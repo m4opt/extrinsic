@@ -1,0 +1,98 @@
+name: CI
+
+permissions: {}
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Python 3.12
+            python: '3.12'
+          - name: Python 3.13
+            python: '3.13'
+          - name: Python 3.14
+            python: '3.14'
+          - name: Python 3.12 with oldest supported dependencies
+            python: '3.12'
+            resolution: lowest-direct
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        env:
+          RESOLUTION: ${{ matrix.resolution || 'highest' }}
+        run: |
+          python -m pip install --upgrade pip uv
+          python -m uv pip install --system --resolution "$RESOLUTION" --group test -e .
+      - name: Test
+        run: python -m pytest --cov=extrinsic --cov-report=term-missing
+      - name: Run example
+        run: python examples/night_sky.py
+
+  types:
+    name: Type checking
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: python -m pip install --upgrade pip mypy -e .
+      - name: Run mypy
+        run: python -m mypy src
+
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install
+        run: python -m pip install --upgrade pip && python -m pip install --group docs --group test -e .
+      - name: Build
+        run: python -m sphinx -W --keep-going -b html docs docs/_build/html
+
+  pre-commit:
+    name: Pre-commit checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Run pre-commit
+        run: |
+          python -m pip install pre-commit
+          pre-commit run --all-files --show-diff-on-failure

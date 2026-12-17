@@ -1,0 +1,115 @@
+[project]
+name = "extrinsic"
+dynamic = ["version"]
+authors = [{name = "M4OPT Developers"}]
+license = "BSD-3-Clause"
+license-files = ["LICENSE.rst"]
+description = "Deferred astropy model parameters and factored count-rate integrals for exposure time calculators"
+readme = "README.rst"
+requires-python = ">=3.12"
+dependencies = [
+    "astropy >= 7.1",
+    "numpy >= 2",
+    "scipy >= 1.13",
+    "sympy >= 1.13",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
+]
+
+[dependency-groups]
+test = [
+    "pytest >= 8",
+    "pytest-cov >= 5",
+    "pytest-doctestplus >= 1.4",
+]
+docs = [
+    "matplotlib",
+    "sphinx-astropy[confv2]",
+]
+
+[project.urls]
+Homepage = "https://github.com/m4opt/extrinsic"
+"Bug Tracker" = "https://github.com/m4opt/extrinsic/issues"
+"Documentation" = "https://extrinsic.readthedocs.io/"
+"GitHub" = "https://github.com/m4opt/extrinsic"
+
+[build-system]
+requires = [
+    "setuptools>=77",
+    "setuptools_scm>=8",
+]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.package-data]
+"*" = ["py.typed"]
+
+[tool.setuptools_scm]
+version_file = "src/extrinsic/_version.py"
+
+[tool.pytest.ini_options]
+testpaths = [
+    "src/extrinsic",
+    "docs",
+]
+norecursedirs = [
+    "_build",
+]
+doctest_plus = "enabled"
+text_file_format = "rst"
+addopts = [
+    "--doctest-rst",
+    "--ignore=docs/_build",
+    "--ignore=docs/conf.py",
+]
+doctest_optionflags = [
+    "FLOAT_CMP",
+    "NORMALIZE_WHITESPACE",
+]
+filterwarnings = [
+    "error",
+]
+
+[tool.coverage.run]
+omit = [
+    "*/extrinsic/_version*",
+]
+
+[tool.coverage.report]
+exclude_also = [
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+]
+
+[tool.mypy]
+exclude = ["^docs/"]
+ignore_missing_imports = true
+
+[tool.numpydoc_validation]
+checks = [
+    "all",
+    "ES01",
+    "EX01",
+    "GL08",
+    "PR01",
+    "PR04",
+    "RT01",
+    "SA01",
+    "SA04",
+]
+exclude = [
+    '\.__init__$',
+    '\.__new__$',
+    '\.__call__$',
+    '\.__repr__$',
+    '\.__str__$',
+    '\.__post_init__$',
+    '\.test_',
+]

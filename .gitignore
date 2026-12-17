@@ -1,0 +1,29 @@
+# Compiled files
+*.py[cod]
+__pycache__
+
+# Generated files
+src/*/_version.py
+build/
+dist/
+*.egg-info/
+htmlcov
+.coverage
+.coverage.*
+coverage.xml
+junit.xml
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Sphinx
+docs/api
+docs/_build
+
+# Editors
+.idea
+.vscode
+*.swp
+
+# macOS
+.DS_Store
