@@ -39,6 +39,10 @@ class Variable:  # numpydoc ignore=PR02
     description
         Longer description, which also becomes the default description of
         parameters bound to the variable.
+    missing
+        Message of the error raised when the variable is needed but there is
+        no context to compute it from. A library can use it to say how its
+        own users supply the context.
 
     Examples
     --------
@@ -57,6 +61,7 @@ class Variable:  # numpydoc ignore=PR02
     resolve: Callable[[Any], ArrayLike] | None = None
     grid: Grid | None = None
     description: str = ""
+    missing: str | None = None
 
     def __call__(self, context: Any) -> NDArray[np.float64]:
         """

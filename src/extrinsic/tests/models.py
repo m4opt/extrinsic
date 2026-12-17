@@ -3,7 +3,16 @@
 import numpy as np
 from astropy.modeling import Fittable1DModel, Parameter
 
-from .. import Achromatic, Asinh, Extrinsic, Grid, Log, Variable, trapezoid_weights
+from .. import (
+    Achromatic,
+    Asinh,
+    Extrinsic,
+    ExtrinsicModel,
+    Grid,
+    Log,
+    Variable,
+    trapezoid_weights,
+)
 
 AIRMASS = Variable(
     "airmass",
@@ -68,7 +77,7 @@ class InverseSquare(Achromatic):
         return (10 / distance) ** 2
 
 
-class Dust(Fittable1DModel):
+class Dust(ExtrinsicModel):
     """Interstellar extinction."""
 
     ebv = Extrinsic(EBV)
@@ -91,7 +100,7 @@ class ScalarDust(Dust):
         return Dust.evaluate(x, ebv)
 
 
-class Atmosphere(Fittable1DModel):
+class Atmosphere(ExtrinsicModel):
     """Rayleigh and aerosol extinction in the atmosphere."""
 
     airmass = Extrinsic(AIRMASS)

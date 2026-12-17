@@ -8,7 +8,8 @@ import numpy as np
 from astropy.modeling import Model
 from numpy.typing import ArrayLike, NDArray
 
-from ._expression import Factor, Term, factorize, product, resolve
+from ._context import resolve
+from ._expression import Factor, Term, factorize, product
 from ._grid import Grid
 from ._table import Table
 from ._variable import Variable
@@ -162,7 +163,8 @@ class Integral:
         Parameters
         ----------
         context
-            Observing context from which to compute the variables.
+            Observing context from which to compute the variables. Defaults
+            to the context of the enclosing :func:`~extrinsic.using` block.
         values
             Values of variables, which take precedence over the context.
         method

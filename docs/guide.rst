@@ -65,11 +65,13 @@ Extrinsic parameters
 
 A model refers to a variable through an :class:`~extrinsic.Extrinsic`
 parameter, declared on the model class in place of
-:class:`~astropy.modeling.Parameter`:
+:class:`~astropy.modeling.Parameter`. Deriving the model from
+:class:`~extrinsic.ExtrinsicModel`, a
+:class:`~astropy.modeling.Fittable1DModel`, also lets it be called directly
+within an observing context, as described below:
 
->>> from astropy.modeling import Fittable1DModel
->>> from extrinsic import Extrinsic
->>> class Atmosphere(Fittable1DModel):
+>>> from extrinsic import Extrinsic, ExtrinsicModel
+>>> class Atmosphere(ExtrinsicModel):
 ...     """Rayleigh scattering, with wavelength in micron."""
 ...
 ...     airmass = Extrinsic(AIRMASS)
@@ -77,7 +79,7 @@ parameter, declared on the model class in place of
 ...     @staticmethod
 ...     def evaluate(x, airmass):
 ...         return 10 ** (-0.4 * airmass * 0.1 * (0.55 / x) ** 4)
->>> class Dust(Fittable1DModel):
+>>> class Dust(ExtrinsicModel):
 ...     ebv = Extrinsic(EBV)
 ...
 ...     @staticmethod
@@ -100,6 +102,10 @@ site:
 >>> elsewhere.airmass.variable = OTHER_AIRMASS
 >>> Atmosphere().airmass.variable
 Variable('airmass')
+
+A parameter declared as ``Extrinsic()``, with no variable, has to be bound to
+one on each instance before it is evaluated. This suits a class whose
+instances each stand for a different quantity.
 
 ``evaluate`` receives the variable's values as arrays that broadcast against
 the wavelength, so it should be written with NumPy operations that
@@ -132,6 +138,7 @@ Factoring
 a number, and separates achromatic factors from the *kernel* that has to be
 integrated:
 
+>>> from astropy.modeling import Fittable1DModel
 >>> from astropy.modeling.models import Const1D
 >>> from extrinsic import factorize
 >>> class Source(Fittable1DModel):
@@ -156,9 +163,15 @@ airmass alone; neither table has a distance axis.
 Factoring handles ``+``, ``-``, ``*``, ``/``, and ``**`` with a constant
 exponent. Parts that do not expand into products, such as the reciprocal of a
 sum, are kept whole as a single factor. So is a composition with ``|``, such
-as a redshift applied to a rest-frame spectrum. Note that astropy does not
-allow a bare number in a compound model, so a constant is written as
-:class:`~astropy.modeling.functional_models.Const1D`.
+as a redshift applied to a rest-frame spectrum, except a composition with
+:class:`~astropy.modeling.functional_models.Scale` or
+:class:`~astropy.modeling.functional_models.Multiply` by a constant, which is
+how synphot scales a spectrum by a number and which counts as multiplication.
+Note that astropy does not allow a bare number in a compound model, so a
+constant is written as :class:`~astropy.modeling.functional_models.Const1D`.
+Only :class:`~astropy.modeling.functional_models.Const1D` itself is taken as
+a constant; a subclass may override ``evaluate``, as synphot's
+``ConstFlux1D`` does to convert units.
 
 Integrals
 =========
@@ -213,6 +226,41 @@ To see a whole spectrum, rather than its integral, use
 >>> from extrinsic import evaluate
 >>> evaluate(model, x, context).shape
 (2000, 6, 1501)
+
+Observing contexts
+==================
+
+Within a ``with`` block, :func:`~extrinsic.using` makes a context apply to
+every :class:`~extrinsic.Integral` and :func:`~extrinsic.evaluate` that is not
+given one. Each variable is computed from the context once in the block,
+however many integrals use it:
+
+>>> from extrinsic import using
+>>> with using(context):
+...     integral().shape
+(2000, 6)
+
+Within the block, a model derived from :class:`~extrinsic.ExtrinsicModel` can
+also be called with the wavelength alone, as other libraries such as synphot
+call models. The values of its variables go to ``evaluate`` as they are, so
+they have to broadcast against the wavelength; :func:`~extrinsic.evaluate`
+instead appends an axis for the wavelength.
+
+>>> with using({"altitude": np.array([[90.0], [30.0]])}):
+...     Atmosphere()(np.array([0.4, 0.55]))
+array([[0.71948457, 0.91201084],
+       [0.51765805, 0.83176377]])
+
+Outside any block, calling the model raises an error:
+
+>>> Atmosphere()(0.55)
+Traceback (most recent call last):
+    ...
+ValueError: no value for variable 'airmass': pass a context or its values, or evaluate within a `with extrinsic.using(context):` block
+
+A library that wraps :func:`~extrinsic.using` in its own function can give
+each variable a ``missing`` message that tells its users how to supply the
+context.
 
 Accuracy
 ========
